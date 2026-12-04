@@ -1,0 +1,212 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Comic Relief}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,decorations.pathmorphing,positioning}
+\usepackage{eso-pic}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\definecolor{pen}{RGB}{20,40,110}
+\definecolor{red}{RGB}{190,30,30}
+\definecolor{grn}{RGB}{30,130,50}
+
+% graph-paper background on every page
+\AddToShipoutPictureBG{%
+  \AtPageLowerLeft{%
+    \begin{tikzpicture}[x=1mm,y=1mm]
+      \foreach \x in {0,5,...,210} \draw[gray!25,line width=0.3pt] (\x,0) -- (\x,297);
+      \foreach \y in {0,5,...,297} \draw[gray!25,line width=0.3pt] (0,\y) -- (210,\y);
+    \end{tikzpicture}}}
+
+\tikzset{
+  wob/.style={decorate,decoration={random steps,segment length=2.5pt,amplitude=0.22pt}},
+  node sk/.style={circle,draw=pen,line width=0.9pt,minimum size=11mm,inner sep=0pt,font=\large\bfseries,text=pen},
+  lab/.style={font=\large,text=pen,inner sep=1pt},
+  ink/.style={text=pen}
+}
+
+\newcommand{\head}[1]{{\LARGE\bfseries\color{red}#1}\par\vspace{2mm}}
+\newcommand{\note}[1]{{\color{red}\textbf{#1}}}
+\newcommand{\ok}{\textcolor{grn}{\textbf{\checkmark}}}
+
+\begin{document}
+\color{pen}
+
+% ===================== PAGE 1
+\head{Group 34 --- Worked by hand: Network 1 and its matrix}
+{\large Random walker: at each step, pick one outgoing link with equal probability.}\par\vspace{4mm}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  \node[node sk] (A) at (0,3.2) {A};
+  \node[node sk] (B) at (-2.6,0) {B};
+  \node[node sk] (C) at (2.6,0) {C};
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (A) -- node[lab,left=2pt,pos=0.5] {$\tfrac12$} (B);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (A) -- node[lab,right=2pt,pos=0.5] {$\tfrac12$} (C);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (B) -- node[lab,below=2pt,pos=0.5] {$1$} (C);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (C.north east) .. controls (4.6,2.2) and (3.4,4.6) .. node[lab,right=4pt,pos=0.5] {$1$} (A.east);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+
+Each column of the matrix is one page; it lists where the walker can go from that page:
+
+\[
+P=\begin{bmatrix} 0 & 0 & 1\\ \tfrac12 & 0 & 0\\ \tfrac12 & 1 & 0 \end{bmatrix}
+\quad
+\begin{array}{l}
+\text{column A: } (0,\tfrac12,\tfrac12)\ \text{(A links to B and C)}\\
+\text{column B: } (0,0,1)\ \text{(B links only to C)}\\
+\text{column C: } (1,0,0)\ \text{(C links only to A)}
+\end{array}
+\]
+
+Each column adds to 1 \ok{}. Rows are destinations: row A is ``to A'', and so on.
+
+\vspace{4mm}
+\note{Goal:} find $\pi=(a,b,c)$ with $P\pi=\pi$ and $a+b+c=1$.
+
+% ===================== PAGE 2
+\newpage
+\head{Solve for the long-run ranking (Network 1)}
+
+Read $P\pi=\pi$ row by row (``what flows in'' equals ``what stays''):
+\begin{align*}
+\text{row A:}\quad a &= 1\cdot c &&\Rightarrow a=c\\
+\text{row B:}\quad b &= \tfrac12 a &&\Rightarrow b=\tfrac12 a\\
+\text{row C:}\quad c &= \tfrac12 a + 1\cdot b
+\end{align*}
+Substitute: $c=\tfrac12 a+\tfrac12 a = a$ (consistent with row A).
+
+Add the constraint $a+b+c=1$:
+\[
+a+\tfrac12 a + a = 1 \;\Rightarrow\; \tfrac52 a = 1 \;\Rightarrow\; a=\tfrac25 .
+\]
+So $b=\tfrac15$ and $c=\tfrac25$, i.e.
+\[
+\boxed{\ \pi=(0.4,\;0.2,\;0.4)\ }
+\]
+
+\vspace{3mm}
+\note{Check} (multiply back by $P$):
+\[
+P\begin{bmatrix}0.4\\0.2\\0.4\end{bmatrix}
+=\begin{bmatrix}0+0+0.4\\ 0.2+0+0\\ 0.2+0.2+0\end{bmatrix}
+=\begin{bmatrix}0.4\\0.2\\0.4\end{bmatrix}\ \ \ok
+\]
+
+\vspace{3mm}
+\textbf{Interpretation.} A is tied with C for first place. Only one page links to A, but that page is C, which is highly ranked. A link from a high-ranked page is worth more.
+
+% ===================== PAGE 3
+\newpage
+\head{Network 2: add one link, B $\to$ A}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  \node[node sk] (A) at (0,3.2) {A};
+  \node[node sk] (B) at (-2.6,0) {B};
+  \node[node sk] (C) at (2.6,0) {C};
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (A) -- node[lab,left=2pt,pos=0.5] {$\tfrac12$} (B);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (A) -- node[lab,right=2pt,pos=0.5] {$\tfrac12$} (C);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (B) -- node[lab,below=2pt,pos=0.5] {$\tfrac12$} (C);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt] (C.north east) .. controls (4.6,2.2) and (3.4,4.6) .. node[lab,right=4pt,pos=0.5] {$1$} (A.east);
+  \draw[wob,-{Stealth[length=3mm]},line width=0.9pt,grn] (B.north west) .. controls (-4.4,1.4) and (-3.1,3.4) .. node[lab,left=3pt,text=grn,pos=0.5] {$\tfrac12$} (A.west);
+\end{tikzpicture}
+\end{center}
+
+Now B splits its outflow: half to A, half to C. The new link is green.
+
+\[
+P'=\begin{bmatrix} 0 & \tfrac12 & 1\\ \tfrac12 & 0 & 0\\ \tfrac12 & \tfrac12 & 0\end{bmatrix}
+\]
+
+Equations ($P'\pi'=\pi'$):
+\begin{align*}
+a &= \tfrac12 b + c\\
+b &= \tfrac12 a\\
+c &= \tfrac12 a + \tfrac12 b
+\end{align*}
+From the second, $b=\tfrac12 a$. Then $c=\tfrac12 a+\tfrac14 a=\tfrac34 a$. Sum:
+\[
+a+\tfrac12 a+\tfrac34 a = \tfrac94 a = 1 \Rightarrow a=\tfrac49 ,\quad b=\tfrac29,\quad c=\tfrac39 .
+\]
+\[
+\boxed{\ \pi'=\left(\tfrac49,\tfrac29,\tfrac39\right)\approx(0.444,\,0.222,\,0.333)\ }
+\]
+
+\note{Check:} row A: $\tfrac12\cdot\tfrac29+\tfrac39=\tfrac19+\tfrac39=\tfrac49$ \ok{}.
+
+% ===================== PAGE 4
+\newpage
+\head{Comparison: what the link did}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Page & Before & After (exact) & Change \\
+\midrule
+A & $0.400$ & $\tfrac49=0.444$ & $+0.044$ \\
+B & $0.200$ & $\tfrac29=0.222$ & $+0.022$ \\
+C & $0.400$ & $\tfrac39=0.333$ & $-0.067$ \\
+\midrule
+Sum & $1$ & $1$ & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{4mm}
+\textbf{Observations.}
+\begin{itemize}[leftmargin=*]
+  \item A moves to clear first place, from a tie with C.
+  \item C loses rank, but none of C's own links changed. B now sends half of its rank to A instead of all of it to C.
+  \item The changes sum to zero, as they must: total rank is conserved.
+\end{itemize}
+
+\vspace{4mm}
+\note{Why C loses:} before the change, B sends all of $\pi_B=0.2$ to C. After, B sends only $\tfrac12\pi_B=0.1$ to C. The 0.1 that now goes to A is rank taken away from C. Rank that flows across a link is $\pi_u/(\text{outdeg}_u+1)$, a quantity we will test later.
+
+% ===================== PAGE 5
+\newpage
+\head{Rank flow and the linear (first-order) prediction}
+
+\textbf{Rank flow.} Adding $u\to v$ moves $\pi_u/(k+1)$ of rank to $v$, where $k$ is the number of links $u$ had before. For B$\to$A: $\pi_B=0.2$ and $k=1$, so the flow is $0.2/2=0.1$.
+
+\vspace{3mm}
+\textbf{Linear prediction.} Write $P'=P+E$ and $\pi'=\pi+\Delta$. Then $(P+E)(\pi+\Delta)=\pi+\Delta$. Dropping the second-order term $E\Delta$ and using $\sum\Delta=0$:
+\[
+\boxed{\ \Delta \approx \left(I-P+\pi\mathbf 1^{\!\top}\right)^{-1} E\,\pi\ }
+\]
+Numerically (computer, pure walk):
+\[
+\Delta_{\text{pred}}\approx(0.040,\;0.020,\;-0.060)
+\qquad
+\Delta_{\text{exact}}=(0.044,\;0.022,\;-0.067).
+\]
+The prediction has the right signs and sizes. Its error is about 10\% here, which is consistent with a first-order approximation. Over 3{,}800 random tests it had a median relative error of about 1\%.
+
+% ===================== PAGE 6
+\newpage
+\head{Where the walk breaks: dead ends and splits}
+
+\textbf{1. Dead end.} Remove B$\to$C from Network 1. Now B has no outgoing link, so its column is $(0,0,0)^\top$ and the columns no longer sum to 1. The walker gets stuck on B. Pure ranking undefined.
+
+\vspace{3mm}
+\textbf{2. Split network.} Remove A$\to$B. Nothing links to B, so the walker can never return to B. Solving directly gives $\pi=(\tfrac12,0,\tfrac12)$, which happens to be unique here; our code still flags this as not strongly connected, because uniqueness is not guaranteed in general.
+
+\vspace{3mm}
+\textbf{3. Two disjoint 2-cycles} ($A\leftrightarrow B$ and $C\leftrightarrow D$). Every vector $(a,1-a,0,0)$ with $a$ free is a solution. The ranking is not unique, and it depends on where the walker starts. Our code raises an error here instead of returning one answer silently.
+
+\vspace{3mm}
+\textbf{Fix: random jump (PageRank).} Each step, with probability $1-d$ (we use $d=0.85$) the walker jumps to a uniformly random page. This makes every column strictly positive, so the walk is irreducible and aperiodic, and the ranking is unique and always defined.
+
+\[
+M = d\,P_{\text{fixed}} + \frac{1-d}{n}\,\mathbf 1\mathbf 1^{\!\top}.
+\]
+
+\end{document}

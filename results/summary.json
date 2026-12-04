@@ -1,0 +1,157 @@
+{
+  "small": {
+    "net1_3page": {
+      "n_changes": 6,
+      "pure_ok": 3,
+      "pure_dead_end": 2,
+      "pure_not_strongly_connected": 1,
+      "max_change_overall_damped": 0.19021,
+      "max_change_overall_pure": 0.177778,
+      "top_changed_pure": 0,
+      "top_changed_damped": 3
+    },
+    "net_6page": {
+      "n_changes": 30,
+      "pure_ok": 24,
+      "pure_dead_end": 4,
+      "pure_not_strongly_connected": 2,
+      "max_change_overall_damped": 0.134747,
+      "max_change_overall_pure": 0.101633,
+      "top_changed_pure": 2,
+      "top_changed_damped": 13
+    }
+  },
+  "large": {
+    "n_graphs": 40,
+    "n_nodes": 30,
+    "n_changes": 34800,
+    "adds": 30409,
+    "removes": 4391,
+    "median_max_change": 0.0058655,
+    "mean_max_change": 0.007111717241379311,
+    "frac_top_changed": 0.10014367816091954,
+    "frac_top_changed_adds": 0.09941135847939754,
+    "frac_top_changed_removes": 0.10521521293554999,
+    "median_kendall": 0.02069,
+    "frac_pure_breaks_reachability": 0.005459770114942529,
+    "frac_pure_dead_end": 0.002758620689655172,
+    "frac_pure_not_sc": 0.0027011494252873565,
+    "spearman_source_rank_vs_effect_adds": 0.766678684530755,
+    "spearman_inv_outdeg_vs_effect_adds": 0.5610960588091085,
+    "bins_source_rank": [
+      {
+        "bin": 1,
+        "x_low": 0.006732,
+        "x_high": 0.021535,
+        "n": 7595,
+        "mean_effect": 0.00331538077682686,
+        "median_effect": 0.002934
+      },
+      {
+        "bin": 2,
+        "x_low": 0.021535,
+        "x_high": 0.030674,
+        "n": 7586,
+        "mean_effect": 0.005670861718955971,
+        "median_effect": 0.0050875
+      },
+      {
+        "bin": 3,
+        "x_low": 0.030674,
+        "x_high": 0.04224,
+        "n": 7604,
+        "mean_effect": 0.007295758153603366,
+        "median_effect": 0.006524
+      },
+      {
+        "bin": 4,
+        "x_low": 0.04224,
+        "x_high": 0.101583,
+        "n": 7624,
+        "mean_effect": 0.011840830141657923,
+        "median_effect": 0.0106
+      }
+    ],
+    "bins_outdeg": [
+      {
+        "bin": 1,
+        "x_low": 1.0,
+        "x_high": 2.0,
+        "n": 2688,
+        "mean_effect": 0.014878329985119046,
+        "median_effect": 0.012917
+      },
+      {
+        "bin": 2,
+        "x_low": 2.0,
+        "x_high": 3.0,
+        "n": 6291,
+        "mean_effect": 0.008932656175488794,
+        "median_effect": 0.00811
+      },
+      {
+        "bin": 3,
+        "x_low": 3.0,
+        "x_high": 5.0,
+        "n": 13616,
+        "mean_effect": 0.006185586148648648,
+        "median_effect": 0.005682
+      },
+      {
+        "bin": 4,
+        "x_low": 5.0,
+        "x_high": 10.0,
+        "n": 7814,
+        "mean_effect": 0.004292254415152291,
+        "median_effect": 0.0038875000000000003
+      }
+    ],
+    "median_hops_to_most_changed": 1.0,
+    "frac_most_changed_not_endpoint": 0.04474137931034483,
+    "median_max_change_untouched": 0.0024295000000000002,
+    "frac_untouched_exceeds_0.001": 0.8525574712643678,
+    "ripple_ratio_median": 0.41557548393735,
+    "rank_flow": {
+      "spearman_flow_vs_effect_adds": 0.9914642612545476,
+      "corr_src_rank_vs_inv_outdeg": -0.016201281556159453,
+      "ols_flow_coef": 0.8640239489882058,
+      "ols_flow_r_squared": 0.9770632739730327
+    },
+    "ols_adds": {
+      "intercept": -0.004738186817092778,
+      "coef_source_rank": 0.20717707448451086,
+      "coef_inv_outdeg": 0.013191839092660357,
+      "r_squared": 0.8736430102914723,
+      "n": 30409
+    }
+  },
+  "linear_approx": {
+    "median_rel_error": 0.009987311452505171,
+    "p90_rel_error": 0.03614769183639235,
+    "max_rel_error": 0.32273535116554447,
+    "n": 3800
+  },
+  "robustness_d": {
+    "0.5": {
+      "n": 3818,
+      "spearman_source_rank": 0.5111807661645208,
+      "spearman_rank_flow": 0.995403302817709,
+      "frac_top_changed": 0.07359874279727606,
+      "median_effect": 0.003694385652690131
+    },
+    "0.85": {
+      "n": 3818,
+      "spearman_source_rank": 0.7158588516159407,
+      "spearman_rank_flow": 0.987473179326114,
+      "frac_top_changed": 0.08748035620743845,
+      "median_effect": 0.006044315216064016
+    },
+    "0.95": {
+      "n": 3818,
+      "spearman_source_rank": 0.7575301531337132,
+      "spearman_rank_flow": 0.9842020108487113,
+      "frac_top_changed": 0.12598218962807753,
+      "median_effect": 0.006674364042223959
+    }
+  }
+}

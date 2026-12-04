@@ -1,0 +1,298 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\usepackage{setspace}
+\setstretch{1.08}
+\setlength{\parskip}{0.5em}
+
+\newtheorem{definition}{Definition}
+\newtheorem{fact}{Fact}
+\newcommand{\lab}[1]{\textsf{[#1]}}
+\newcommand{\E}{\mathbf{E}}
+\DeclareMathOperator{\Null}{null}
+
+\title{\textbf{One Link at a Time: How Sensitive Are Random-Walk Rankings to Changes in Network Structure?}\\[4pt]
+\large Complete Draft Report --- Direction 3: Random Walks and Network Rankings}
+\author{Group 34: Mussa Zeb (cz2960), Redwana Ahmed (ra3458), Alex Assefa (ada2203)}
+\date{Draft submitted for CourseWorks, December 2026}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Reading guide.} Results we reproduced or checked by hand are marked \lab{Checked}. Standard facts from the literature are marked \lab{Known} and cited. Results from our own computation are marked \lab{Ours}. Section 7 lists what is still open.
+
+\begin{abstract}
+We study how much a random-walk ranking of a small directed network changes when a single link is added or removed. Pages are nodes; a walker follows one outgoing link uniformly at random; a page's rank is its long-run share of visits. We verify the framework on a three-page example by hand, then sweep every single-link change on that network, on a six-page network, and on 40 random 30-page networks ($34{,}800$ changes in total). Three findings stand out. First, one link has a median largest change in any page's rank of $0.0059$, and changes which page is ranked first in about $10\%$ of cases. Second, the rank that a new link carries, $\pi_u/(k_u+1)$, predicts the size of the change almost perfectly (Spearman $\rho=0.99$, consistent across all 40 networks and across three damping values), which is stronger than either of our initial hypotheses on its own. Third, the ripple is real: pages whose links were untouched move by a median of $42\%$ as much as the most-affected page. Our code and a linear first-order formula for the change are verified against exact recomputation.
+\end{abstract}
+
+% ------------------------------------------------------------ 1
+\section{Question and motivation}
+\textbf{Question.} How much does the ranking of pages in a network change when a single link is added or removed, and which kinds of links have the largest effect?
+
+\textbf{Why it matters.} A page's rank depends on who links to it, and on how strongly those linking pages are ranked themselves. A link from a highly ranked page is worth more than one from a weak page. A page that links to many others splits its influence among them, so each link counts for less. Because of this, a single change can ripple: a page whose own links were never touched can lose rank. If one added link can change which page is first, rankings are easy to manipulate. If not, they are stable. This is the question PageRank \lab{Known} was designed to answer for the web [1,2].
+
+\textbf{Sharpened hypotheses.} Our prospectus proposed two hypotheses. We now state them precisely so that they can be tested:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{H1.} For an added link $u\to v$, the size of the change in ranking increases with the rank $\pi_u$ of the source $u$.
+  \item \textbf{H2.} For an added link $u\to v$, the size of the change increases as the out-degree $k_u$ of the source decreases.
+\end{itemize}
+Section 4 shows that both hypotheses point in the right direction, but a single combined quantity is a much better predictor than either one alone.
+
+% ------------------------------------------------------------ 2
+\section{Background and mathematical framework}
+
+\subsection{Network, walk, and matrix}
+A network has $n$ pages (nodes) and directed links $u\to v$. A walker on page $u$ with $k_u\ge 1$ outgoing links moves to each of them with probability $1/k_u$. Let $P\in\mathbb{R}^{n\times n}$ have entries $P_{vu}=1/k_u$ if $u\to v$, and $0$ otherwise. Column $u$ lists where the walker goes from $u$, so every column sums to 1 (\lab{Checked}). Such a matrix is called column-stochastic.
+
+For the three-page network in Figure~\ref{fig:net1} (links $A\to B$, $A\to C$, $B\to C$, $C\to A$):
+\[
+P=\begin{bmatrix}0&0&1\\ \tfrac12&0&0\\ \tfrac12&1&0\end{bmatrix}.
+\]
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  \node[circle,draw,minimum size=8mm] (A) at (0,2.6) {A};
+  \node[circle,draw,minimum size=8mm] (B) at (-2.2,0) {B};
+  \node[circle,draw,minimum size=8mm] (C) at (2.2,0) {C};
+  \draw[-{Stealth[length=2.2mm]}] (A) -- node[left] {$\tfrac12$} (B);
+  \draw[-{Stealth[length=2.2mm]}] (A) -- node[right] {$\tfrac12$} (C);
+  \draw[-{Stealth[length=2.2mm]}] (B) -- node[below] {$1$} (C);
+  \draw[-{Stealth[length=2.2mm]}] (C) to[bend left=35] node[right] {$1$} (A);
+\end{tikzpicture}
+\caption{Network 1 (original). Edge labels are the walker's probability of taking that link.}
+\label{fig:net1}
+\end{figure}
+
+\subsection{Ranking as a fixed point}
+A ranking is a probability vector $\pi\in\mathbb{R}^n$ (entries $\ge 0$, summing to 1) with
+\begin{equation}\label{eq:fixed}
+P\pi=\pi .
+\end{equation}
+Equation~\eqref{eq:fixed} says that the rank a page holds equals the total rank flowing into it, so $\pi$ is an eigenvector of $P$ with eigenvalue 1 \lab{Known}. The "Google" definition of a ranking is the long-run fraction of time the walker spends on each page. The two definitions must agree for the ranking to be well defined. They do so under the following conditions:
+
+\begin{fact}[Known: references 4 and 5]\label{fact:ergodic}
+Let $P$ be column-stochastic and irreducible (every page can reach every other page). Then:
+(i) $P$ has a unique stationary vector $\pi$ with $P\pi=\pi$, and $\pi_i>0$ for all $i$;
+(ii) for any start page, the fraction of time spent on page $i$ over $T$ steps converges to $\pi_i$ as $T\to\infty$ (ergodic theorem);
+(iii) if $P$ is also aperiodic (the gcd of cycle lengths is 1), then $P^t x\to\pi$ for every starting distribution $x$ (power iteration converges).
+\end{fact}
+
+Fact~\ref{fact:ergodic} resolves a question raised in peer review: the two definitions agree whenever the network is irreducible. The time-average (ii) holds even when the walk is periodic, but power iteration (iii) needs aperiodicity. Our network 1 is aperiodic (cycles $A\to C\to A$ and $A\to B\to C\to A$ have lengths 2 and 3, with gcd 1).
+
+\subsection{Where the framework breaks, and the random-jump fix}
+Two failure modes matter here, and a single link change can create either one. A \emph{dead end} is a page with no outgoing link, so its column is zero and the columns no longer sum to 1. A \emph{split} is a network that is not strongly connected: some page cannot reach another, so the walk is reducible and the stationary vector may not be unique. Example: two disjoint 2-cycles give a whole family of stationary vectors, and our code raises an error there rather than returning one answer silently (Section 5).
+
+PageRank \lab{Known} fixes both problems by a random jump. With probability $1-d$ (the standard choice $d=0.85$, [1]) the walker jumps to a page chosen uniformly at random, and dead-end pages jump with probability 1. The resulting matrix is
+\begin{equation}\label{eq:damped}
+M = d\,P_{\text{fix}} + \frac{1-d}{n}\,\mathbf 1\mathbf 1^{\top},
+\end{equation}
+where $P_{\text{fix}}$ replaces each dead-end column by $\mathbf 1/n$. Every entry of $M$ is positive, so $M$ is irreducible and aperiodic, and Fact~\ref{fact:ergodic} applies with a unique, always-defined $\pi$. We therefore report two versions of every experiment: the \emph{pure} walk, where it is defined, and the damped walk, which is always defined. The pure version is the one that matches the handwritten examples; the damped version is what we use for large-scale results.
+
+\subsection{Linear algebra and probability}
+Linear algebra supplies the fixed point (Equation~\eqref{eq:fixed}), the existence and uniqueness of $\pi$ (Perron--Frobenius theory, [6]), and the perturbation formula below. Probability supplies the walk, the time-average interpretation, and the simulation.
+
+\paragraph{First-order perturbation.} Suppose one link is added or removed. The matrix changes to $M'=M+E$ and the ranking to $\pi'=\pi+\Delta$, with $\sum_i\Delta_i=0$ because both are probability vectors. From $(M+E)(\pi+\Delta)=\pi+\Delta$ and dropping the second-order term $E\Delta$,
+\[
+(I-M)\Delta\approx E\pi .
+\]
+Adding the (zero) term $\pi\mathbf 1^{\top}\Delta$ makes the system invertible:
+\begin{equation}\label{eq:linear}
+\boxed{\;\Delta\approx\bigl(I-M+\pi\mathbf 1^{\top}\bigr)^{-1}E\,\pi\;}
+\end{equation}
+This is our derivation \lab{Ours}, checked numerically in Section 5. Its meaning is that the change depends on $E$, which only alters column $u$ of the matrix, through the rank flowing out of $u$.
+
+\paragraph{Rank flow.} Adding $u\to v$ changes $u$'s outflow from $\pi_u/k_u$ per link to $\pi_u/(k_u+1)$ per link, and sends one new share $\pi_u/(k_u+1)$ to $v$ (pure walk). We call $\phi=\pi_u/(k_u+1)$ the \emph{rank flow} of the new link. It combines the two quantities in H1 and H2 into one, and it is our main finding.
+
+% ------------------------------------------------------------ 3
+\section{Methods}
+
+\textbf{Networks.} (a) Network 1 (3 pages, Figure~\ref{fig:net1}); (b) a six-page network with a cycle, a hub, and a branch (30 possible changes); (c) 40 random directed 30-page networks, each generated with edge probability $0.12$ and redrawn until strongly connected (seeds $1000$--$1039$). We chose sizes of 3--6 pages for hand-checking and 30 pages for conclusions, following peer feedback.
+
+\textbf{Changes.} For each network we apply every single-link change: every missing ordered pair $u\to v$ is an \emph{add}, and every existing link is a \emph{remove}. There are $n(n-1)-m$ adds and $m$ removes, where $m$ is the number of links.
+
+\textbf{Measures.} For each change we record:
+\begin{enumerate}[leftmargin=*]
+  \item \emph{Size}: $\max_i|\Delta_i|$, the largest change in any page's rank (the first measure in the prospectus).
+  \item \emph{Top change}: whether the first-ranked page changes. Ties are handled explicitly: if the new top page was already tied for first, this is not counted as a change. (Network 1 has A and C tied at $0.4$.)
+  \item \emph{Order change}: normalized Kendall distance, the fraction of page pairs ordered differently before and after (the second measure in the prospectus).
+  \item \emph{Untouched ripple}: $\max_{i\notin\{u,v\}}|\Delta_i|$, the largest change among pages whose links were not directly changed.
+  \item \emph{Reachability status}: whether the pure walk after the change is \texttt{ok}, a \texttt{dead\_end}, or \texttt{not\_strongly\_connected}.
+\end{enumerate}
+
+\textbf{Hypothesis tests.} H1 and H2 are tested with Spearman's rank correlation $\rho$ between the candidate predictor and the size of the change, over all additions. We also test rank flow $\phi$ and fit ordinary least squares (OLS) to compare models. Correlations are reported pooled and per network, because the changes within one network are not independent.
+
+\textbf{Simulation.} The simulation in the code runs a single walker for many steps and counts visits. It is used to check the exact solutions.
+
+% ------------------------------------------------------------ 4
+\section{Results}
+
+\subsection{Hand worked example (Network 1 $\to$ Network 2)}
+Adding $B\to A$ (Figure~\ref{fig:net2}) gives $P'=\begin{bmatrix}0&\tfrac12&1\\ \tfrac12&0&0\\ \tfrac12&\tfrac12&0\end{bmatrix}$. Solving $P'\pi'=\pi'$ with $\sum\pi'=1$ gives $\pi'=(\tfrac49,\tfrac29,\tfrac39)$ \lab{Checked}. Before the change, $\pi=(0.4,0.2,0.4)$ \lab{Checked}. The changes are $+0.044$ for A, $+0.022$ for B, and $-0.067$ for C. Two points stand out:
+\begin{itemize}[leftmargin=*]
+  \item A tied with C for first place. After the link, A becomes the clear first. Only one page links to A, but that page is C, a highly ranked page.
+  \item C loses $0.067$ even though none of C's links changed. B used to send all of $\pi_B=0.2$ to C; now it sends only half, $0.1$, to C and $0.1$ to A. This is the ripple, and it is the effect the project was built to measure.
+\end{itemize}
+The rank flow through the new link is $\phi=\pi_B/(1+1)=0.2/2=0.1$, which matches the $0.1$ that moved from C to A.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=0.9, every node/.style={font=\small}]
+  \node[circle,draw,minimum size=8mm] (A) at (0,2.6) {A};
+  \node[circle,draw,minimum size=8mm] (B) at (-2.2,0) {B};
+  \node[circle,draw,minimum size=8mm] (C) at (2.2,0) {C};
+  \draw[-{Stealth[length=2.2mm]}] (A) -- node[left] {$\tfrac12$} (B);
+  \draw[-{Stealth[length=2.2mm]}] (A) -- node[right] {$\tfrac12$} (C);
+  \draw[-{Stealth[length=2.2mm]}] (B) -- node[below] {$\tfrac12$} (C);
+  \draw[-{Stealth[length=2.2mm]}] (C) to[bend left=35] node[right] {$1$} (A);
+  \draw[-{Stealth[length=2.2mm]},green!50!black,thick] (B) to[bend right=35] node[left,green!50!black] {$\tfrac12$ (new)} (A);
+\end{tikzpicture}
+\caption{Network 2: Network 1 plus the new link $B\to A$ (green).}
+\label{fig:net2}
+\end{figure}
+
+\subsection{Small networks: every single-link change}
+Table~\ref{tab:small} summarizes the full sweeps. On the three-page network, 3 of the 6 possible changes leave the pure walk well defined; the other 3 create a dead end or a split. The largest pure change is $0.178$, from adding $C\to B$. On the six-page network, 24 of 30 changes are well defined, and 6 (20\%) break reachability. Pure top-rank changes occur in 2 of 30 cases on the six-page network, but the damped version changes the top page 13 times, because damping shifts ranks that are close to ties.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+Network & Changes & Pure ok & Dead end & Split & Max pure $|\Delta|$ & Top changes (pure / damped)\\
+\midrule
+3-page (Network 1) & 6 & 3 & 2 & 1 & 0.178 & 0 / 3\\
+6-page & 30 & 24 & 4 & 2 & 0.102 & 2 / 13\\
+\bottomrule
+\end{tabular}
+\caption{Single-link sweeps on the small networks. ``Max pure $|\Delta|$'' is the largest change in any page's rank over changes where the pure walk is defined. Source: \texttt{results/small\_networks\_sweep.csv}. \lab{Ours}}
+\label{tab:small}
+\end{table}
+
+\subsection{Large networks: how big and how often}
+Across the 40 random 30-page networks, the $34{,}800$ changes ($30{,}409$ additions and $4{,}391$ removals) show the following \lab{Ours}:
+\begin{itemize}[leftmargin=*]
+  \item The median largest change is $0.0059$ (mean $0.0071$), relative to an average page rank of $1/30\approx0.033$.
+  \item The first-ranked page changes in $10.0\%$ of changes: $9.9\%$ of additions and $10.5\%$ of removals. Removals are not more disruptive on this measure than additions.
+  \item The median normalized Kendall distance is $0.021$, meaning that about $2\%$ of page pairs swap order.
+  \item Pure walks break reachability in $0.55\%$ of changes (dead ends $0.28\%$, splits $0.27\%$). Random networks with $p=0.12$ are dense, so this is rare, but it is much more common on small networks (Table~\ref{tab:small}).
+\end{itemize}
+
+\subsection{Testing the hypotheses}
+\textbf{H1 (source rank).} Supported. Across all additions, Spearman $\rho$ between the source's rank $\pi_u$ and the size of the change is $0.77$. The effect grows steadily with rank: the mean effect rises from $0.0033$ in the lowest quartile of source ranks to $0.0118$ in the highest. Figure~\ref{fig:src} shows the relationship. Per network, $\rho$ ranges from $0.27$ to $0.87$, so the strength of this effect depends on the network.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\textwidth]{fig_source_rank_vs_effect.png}
+\caption{Adding one link, $30{,}409$ additions across 40 networks. Each point is one addition.}
+\label{fig:src}
+\end{figure}
+
+\textbf{H2 (out-degree).} Supported in direction. Spearman $\rho$ between $1/k_u$ and the change is $0.56$ (per network: median $0.55$, range $0.27$--$0.78$). The mean effect falls from $0.0149$ for sources with one link to $0.0043$ for sources with 5 to 10 links. But out-degree alone understates the effect, because it works together with the source's rank.
+
+\textbf{Rank flow (new finding).} The rank flow $\phi=\pi_u/(k_u+1)$ predicts the size of the change almost perfectly: Spearman $\rho=0.991$ over all additions, and $\rho$ between $0.966$ and $0.992$ within every one of the 40 networks (Figure~\ref{fig:flow}). A linear fit of effect on $\phi$ gives $R^2=0.977$. A linear model with both $\pi_u$ and $1/k_u$ as separate predictors reaches only $R^2=0.874$, because the effect is a product of the two quantities, not a sum. Rank flow is also robust to the damping parameter: $\rho=0.995$, $0.987$, and $0.984$ for $d=0.5$, $0.85$, and $0.95$ (computed on five networks each), while the rank-only correlation ranges from $0.51$ to $0.76$ across the same values.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.55\textwidth]{fig_rank_flow_vs_effect.png}
+\caption{Rank flow $\phi=\pi_u/(k_u+1)$ against the size of the change, for all additions. The vertical bands come from out-degree taking discrete values.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{The ripple: untouched pages change too}
+Ripple is the central claim of the prospectus, so we measured it directly. In $85\%$ of changes, at least one page whose links were not touched moves by more than $0.001$. Measured per change, the largest move among untouched pages has a median of $42\%$ of that change's largest move overall (median of the ratios; the overall median untouched move is $0.0024$ against an overall median of $0.0059$). The largest change is at one of the two endpoints of the link in $95.5\%$ of cases, and the median network distance from the link to the most-changed page is one hop. So ripples are common and substantial, but usually they are small compared with the direct effect. They are not confined to a single page: they reach most of the network.
+
+\subsection{Which links matter most}
+Putting the results together: a link matters most when it carries a large share of rank, meaning it leaves a highly ranked page that has few other outlinks. Adding such a link moves a large fraction of rank to its target. Removing a link has a similar effect on the top page as adding one, but removals can also break reachability (Section 2.3). The sensitivity of rankings to a single link is therefore set by rank flow, not by how many links point to a page.
+
+% ------------------------------------------------------------ 5
+\section{Verification and limitations}
+
+\textbf{Hand against code.} Code output agrees with the handwritten results to machine precision: $\pi=(0.4,0.2,0.4)$ and $\pi'=(\tfrac49,\tfrac29,\tfrac39)$, with residuals of order $10^{-16}$.
+
+\textbf{Three methods agree.} On Network 2, solving the linear system, power iteration (converged in 40 steps), and a simulation of $4\times10^5$ steps all agree. The simulation error falls as the number of steps grows, as required by the ergodic theorem (tested in \texttt{tests/test\_core.py}).
+
+\textbf{Linear formula.} Equation~\eqref{eq:linear} predicts $(0.040,\,0.020,\,-0.060)$ for the Network 1 change, against the exact $(0.044,\,0.022,\,-0.067)$, an error of about $10\%$. Over $3{,}800$ tests on random 20-page networks, the median relative error is $1.0\%$, the 90th percentile is $3.6\%$, and the worst case is $32\%$.
+
+\textbf{Guard against silent errors.} Two disjoint 2-cycles have a non-unique stationary vector. Before the fix, the solver returned $(0.25,0.25,0.25,0.25)$ without warning. It now raises an error, and a unit test checks this.
+
+\textbf{Tests.} Thirteen automated tests pass. They cover the hand examples, column sums, power iteration, simulation convergence, dead-end and split classification, the damping matrix, periodicity, the linear formula, the non-unique guard, and the sweep counts.
+
+\textbf{Limitations.}
+\begin{itemize}[leftmargin=*]
+  \item \emph{Network family.} The large results use one random model (directed Erd\H{o}s--R\'enyi, $p=0.12$, 30 nodes). Real web graphs are heavy-tailed, so rank and out-degree are spread differently. We have not yet tested scale-free networks.
+  \item \emph{Dependence.} The changes within a network are not independent. We report per-network correlations to account for this, but the pooled $p$-values should not be read as independent evidence.
+  \item \emph{Damping.} Most large results use $d=0.85$. We checked three values on five networks; the rank-flow result holds, but the exact sizes depend on $d$. Pure-walk results are only defined for changes that keep the network strongly connected.
+  \item \emph{First order.} Equation~\eqref{eq:linear} is an approximation, with errors of 10\% or more in the worst cases. We use it to explain the results, not as a substitute for exact recomputation.
+  \item \emph{Single changes only.} We have not tested several links changing at once.
+\end{itemize}
+
+% ------------------------------------------------------------ 6
+\section{Conclusions}
+We set out to measure how sensitive random-walk rankings are to one link. The answer is that they are sensitive: one link changes the top page in about $10\%$ of random networks and shifts the rank of pages whose links never changed. The change is best predicted by the rank that the new link carries, $\pi_u/(k_u+1)$, a single quantity that combines both of our initial hypotheses. It holds across networks, damping values, and small and large sizes. The results support the claim that rankings can be shifted by one link, and that this shift is largest for links that carry a lot of rank from a highly ranked page with few other outlinks. A practical reading is that ranking manipulation needs links from pages that already carry rank, not merely links from many pages.
+
+\section{Further questions}
+\begin{enumerate}[leftmargin=*]
+  \item Do the rank-flow results hold for heavy-tailed (scale-free) networks, which are closer to the web?
+  \item How do several simultaneous changes combine? Is the effect additive, or does it compound?
+  \item What is a rigorous bound on the first-order error in Equation~\eqref{eq:linear} as a function of $\phi$?
+  \item Can the pure walk be analyzed when removal creates a split, using the stationary vectors of each component?
+\end{enumerate}
+
+% ------------------------------------------------------------ 7
+\section*{References}
+\begin{enumerate}[leftmargin=*,label={[\arabic*]}]
+  \item \textsc{Brin, S. and Page, L.} (1998). The anatomy of a large-scale hypertextual web search engine. \emph{Computer Networks and ISDN Systems}, 30.\label{ref:brin}
+  \item \textsc{Page, L., Brin, S., Motwani, R., and Winograd, T.} (1999). The PageRank citation ranking: bringing order to the web. Stanford InfoLab technical report.
+  \item \textsc{Bryan, K. and Leise, T.} (2006). The \$25,000,000,000 eigenvector: the linear algebra behind Google. \emph{SIAM Review}, 48(3).
+  \item \textsc{Langville, A. N. and Meyer, C. D.} (2006). \emph{Google's PageRank and Beyond: The Science of Search Engine Rankings}. Princeton University Press.
+  \item \textsc{Kemeny, J. G. and Snell, J. L.} (1960). \emph{Finite Markov Chains}. Van Nostrand.
+  \item \textsc{Horn, R. A. and Johnson, C. R.} (2013). \emph{Matrix Analysis}, 2nd ed. Cambridge University Press.
+  \item MATH UN2015 course notes, Columbia University (linear algebra and probability).
+\end{enumerate}
+\noindent\textit{Note on established vs.\ original content.} Items 1--6 are the sources for \lab{Known} results: the definition of PageRank, the eigenvector and ergodic framework, and the Perron--Frobenius background. The perturbation formula (Equation~\eqref{eq:linear}), the rank-flow measure, the ripple measurements, and the sweep results are our own \lab{Ours} work, and they are checked in Section 5.
+
+% ------------------------------------------------------------ Appendix A
+\appendix
+\section{Response to peer review}
+The table maps each comment from Group~34's peer review to the change we made.
+\begin{center}
+\small
+\begin{tabular}{p{0.28\textwidth}p{0.66\textwidth}}
+\toprule
+Peer comment & What we changed\\
+\midrule
+Quantify the ``ripple'' and state the expected change. & Section 4.5 measures the ripple on untouched pages (85\% of changes; median 42\% of the largest change). H1 and H2 are now stated precisely (Section 1).\\
+\addlinespace
+Explain why the two definitions of ranking agree. & Section 2.2, Fact~\ref{fact:ergodic}: they agree for irreducible networks. The time-average holds for periodic walks; power iteration needs aperiodicity.\\
+\addlinespace
+Explain how random jump changes the rankings. & Section 2.3 and Equation~\eqref{eq:damped}. Every page gets a share from random jumps, and every result is reported for both the pure and damped walk.\\
+\addlinespace
+Narrow the scope; the outcomes look one-fold. & We added a sharper quantity (rank flow), tested it across networks and damping values, and framed the remaining questions as explicit further work (Section 7).\\
+\addlinespace
+Keep small networks for checking; add larger ones for conclusions. & Verification uses 3- and 6-page networks; conclusions use 40 random 30-page networks ($34{,}800$ changes).\\
+\addlinespace
+Do not drop changes that break reachability; record them and say which types. & Every change is recorded with its reachability status (ok, dead end, split). Table~\ref{tab:small} and Section 4.3 report the counts by type. Damped results cover all changes, so no change is excluded.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ------------------------------------------------------------ Appendix B
+\section{Reproducibility and code}
+\textbf{Code (two versions).}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{GitHub repository:} \texttt{[ADD YOUR REPOSITORY URL HERE]}. Contents: \texttt{src/rwsens/core.py} (the math), \texttt{scripts/run\_experiments.py} (all results in this report), \texttt{tests/test\_core.py} (13 tests), and \texttt{results/} (CSV sweeps and \texttt{summary.json}).
+  \item \textbf{Google Colab notebook:} \texttt{[ADD COLAB LINK HERE]}. The same code, runnable in one click. Edit access has been granted to gd2572@columbia.edu.
+\end{itemize}
+\textbf{To reproduce:} \texttt{pip install numpy networkx matplotlib}, then \texttt{python tests/test\_core.py} and \texttt{python scripts/run\_experiments.py}. The random seeds are fixed, so the numbers match this report exactly.
+
+\textbf{AI assistance.} We used Claude to draft and debug code, to write the experiment script, and to help organize this report. We checked the hand examples by solving the equations by hand, verified the code against those examples, and ran the full experiment to produce every number above.
+
+\end{document}
